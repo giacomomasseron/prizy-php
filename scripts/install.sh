@@ -75,11 +75,11 @@ latest_release_tag() {
 # At least two labels: a single label like `localhost` cannot hold a workspace
 # subdomain, and on-demand TLS could never get a certificate for it.
 validate_domain() {
-    printf '%s' "${1:-}" | grep -qE '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'
+    grep -qE '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' <<<"${1:-}"
 }
 
 validate_email() {
-    printf '%s' "${1:-}" | grep -qE '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
+    grep -qE '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' <<<"${1:-}"
 }
 
 validate_mail_choice() {
@@ -97,8 +97,8 @@ validate_mail_choice() {
 validate_db_host() {
     case "${1:-}" in
         *..*)  return 1 ;;
-        *:*:*) printf '%s' "$1" | grep -qE '^[0-9A-Fa-f:.]+$' ;;
-        *)     printf '%s' "${1:-}" | grep -qE '^[A-Za-z0-9]([A-Za-z0-9_.-]*[A-Za-z0-9])?$' ;;
+        *:*:*) grep -qE '^[0-9A-Fa-f:.]+$' <<<"$1" ;;
+        *)     grep -qE '^[A-Za-z0-9]([A-Za-z0-9_.-]*[A-Za-z0-9])?$' <<<"${1:-}" ;;
     esac
 }
 
@@ -117,7 +117,7 @@ validate_port() {
 
 # A plain PostgreSQL identifier, so the name needs no quoting anywhere.
 validate_db_identifier() {
-    printf '%s' "${1:-}" | grep -qE '^[A-Za-z_][A-Za-z0-9_]{0,62}$'
+    grep -qE '^[A-Za-z_][A-Za-z0-9_]{0,62}$' <<<"${1:-}"
 }
 
 # Hex for everything except APP_KEY, which Laravel requires as base64: + 32
@@ -1310,7 +1310,7 @@ write_env_file() {
         # satisfies the compose `:?` guard, and Redis then starts with
         # `--requirepass null`. Deliberately not generalised past SECRET_KEYS:
         # .env.example uses `null` legitimately for MAIL_USERNAME/MAIL_PASSWORD.
-        if printf '%s' "$merged" | grep -qxE "${key}=(null)?"; then
+        if grep -qxE "${key}=(null)?" <<<"$merged"; then
             value="$(gen_secret_for "$key")"
             merged="$(printf '%s' "$merged" | awk -v k="$key" -v v="$value" \
                 '$0 == k "=" || $0 == k "=null" { print k "=" v; next } { print }')"

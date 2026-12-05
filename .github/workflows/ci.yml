@@ -144,11 +144,10 @@ jobs:
       # sources install.sh) so linting one script in isolation — a narrower
       # CI step, an editor plugin, a pre-commit hook — gives the same result
       # as linting them together, instead of raising false SC1091/SC2034s.
-      # shortcut: pinned to v0.11.0 because v0.12.0's new SC2337 flags 102 `| grep -q` pipes
-      # (a real SIGPIPE race under pipefail); fix those, then bump the tag.
+      # Pinned, so a new shellcheck release can't turn main red on its own (v0.12.0's SC2337 did).
       - name: Shellcheck every script
         run: |
-          docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.11.0 -x \
+          docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.12.0 -x \
             scripts/install.sh scripts/test-install.sh \
             scripts/test-prod-image.sh scripts/test-prod-stack.sh \
             scripts/test-invitation-flow.sh \

@@ -85,7 +85,7 @@ else
 fi
 # A password containing $ or # would be re-read by Compose's dotenv parser as
 # an interpolation or a comment; hex cannot.
-if printf '%s' "$pw" | grep -qE '^[0-9a-f]+$'; then
+if grep -qE '^[0-9a-f]+$' <<<"$pw"; then
     pass "a generated password is hex, so no dotenv metacharacters"
 else
     fail "a generated password is hex, so no dotenv metacharacters"
@@ -113,27 +113,27 @@ EXI
 
 merged="$(merge_env "$TMP/existing" "$TMP/template" || true)"
 
-if printf '%s' "$merged" | grep -qx 'POSTGRES_PASSWORD=live-database-password'; then
+if grep -qx 'POSTGRES_PASSWORD=live-database-password' <<<"$merged"; then
     pass "a live POSTGRES_PASSWORD survives the merge"
 else
     fail "a live POSTGRES_PASSWORD survives the merge"
 fi
-if printf '%s' "$merged" | grep -qx 'APP_KEY=base64:LIVE_KEY_DO_NOT_TOUCH'; then
+if grep -qx 'APP_KEY=base64:LIVE_KEY_DO_NOT_TOUCH' <<<"$merged"; then
     pass "a live APP_KEY survives the merge"
 else
     fail "a live APP_KEY survives the merge"
 fi
-if printf '%s' "$merged" | grep -qx 'NEW_KEY_ADDED_BY_UPGRADE=default-value'; then
+if grep -qx 'NEW_KEY_ADDED_BY_UPGRADE=default-value' <<<"$merged"; then
     pass "a key new in the template is added with its default"
 else
     fail "a key new in the template is added with its default"
 fi
-if printf '%s' "$merged" | grep -qx 'OPERATOR_ADDED=keep-me'; then
+if grep -qx 'OPERATOR_ADDED=keep-me' <<<"$merged"; then
     pass "a key the operator added survives the merge"
 else
     fail "a key the operator added survives the merge"
 fi
-if printf '%s' "$merged" | grep -q '^# A comment that must survive.$'; then
+if grep -q '^# A comment that must survive.$' <<<"$merged"; then
     pass "the template's comments survive the merge"
 else
     fail "the template's comments survive the merge"
@@ -143,7 +143,7 @@ assert_eq "no key is emitted twice" "1" \
 
 log "The .env merge — a fresh install fills from the template"
 merged_fresh="$(merge_env "$TMP/does-not-exist" "$TMP/template" || true)"
-if printf '%s' "$merged_fresh" | grep -qx 'POSTGRES_PASSWORD='; then
+if grep -qx 'POSTGRES_PASSWORD=' <<<"$merged_fresh"; then
     pass "with no existing file, a GENERATED key stays empty for the caller to fill"
 else
     fail "with no existing file, a GENERATED key stays empty for the caller to fill"
@@ -152,7 +152,7 @@ fi
 log "The .env merge — an EMPTY existing value is not treated as a real value"
 printf 'POSTGRES_PASSWORD=\n' > "$TMP/empty-existing"
 merged_empty="$(merge_env "$TMP/empty-existing" "$TMP/template" || true)"
-if printf '%s' "$merged_empty" | grep -qx 'POSTGRES_PASSWORD='; then
+if grep -qx 'POSTGRES_PASSWORD=' <<<"$merged_empty"; then
     pass "an empty existing value does not win over the template"
 else
     fail "an empty existing value does not win over the template"
@@ -161,7 +161,7 @@ fi
 log "The .env merge — values containing = and # are preserved whole"
 printf 'MAIL_PASSWORD=p=a#ss/w+rd==\n' > "$TMP/tricky"
 merged_tricky="$(merge_env "$TMP/tricky" "$TMP/template" || true)"
-if printf '%s' "$merged_tricky" | grep -qx 'MAIL_PASSWORD=p=a#ss/w+rd=='; then
+if grep -qx 'MAIL_PASSWORD=p=a#ss/w+rd==' <<<"$merged_tricky"; then
     pass "a value containing = and # round-trips unchanged"
 else
     fail "a value containing = and # round-trips unchanged"
@@ -174,7 +174,7 @@ log "The .env merge — parsed the way Compose's own dotenv parser parses it"
 # trailing space that the template never matches.
 printf 'POSTGRES_PASSWORD = live-database-password\n' > "$TMP/padded-existing"
 merged_padded="$(merge_env "$TMP/padded-existing" "$TMP/template" || true)"
-if printf '%s' "$merged_padded" | grep -qx 'POSTGRES_PASSWORD=live-database-password'; then
+if grep -qx 'POSTGRES_PASSWORD=live-database-password' <<<"$merged_padded"; then
     pass "a space-padded KEY = value survives the merge under its canonical key"
 else
     fail "a space-padded KEY = value survives the merge under its canonical key"
@@ -185,7 +185,7 @@ fi
 # preserved value on every re-run.
 printf 'POSTGRES_PASSWORD=live-database-password\r\n' > "$TMP/crlf-existing"
 merged_crlf="$(merge_env "$TMP/crlf-existing" "$TMP/template" || true)"
-if printf '%s' "$merged_crlf" | grep -qx 'POSTGRES_PASSWORD=live-database-password'; then
+if grep -qx 'POSTGRES_PASSWORD=live-database-password' <<<"$merged_crlf"; then
     pass "a CRLF existing file's value arrives without a trailing CR"
 else
     fail "a CRLF existing file's value arrives without a trailing CR"
@@ -196,7 +196,7 @@ fi
 # "win" the merge as if it were a real secret.
 printf 'POSTGRES_PASSWORD=   \n' > "$TMP/whitespace-only-existing"
 merged_ws="$(merge_env "$TMP/whitespace-only-existing" "$TMP/template" || true)"
-if printf '%s' "$merged_ws" | grep -qx 'POSTGRES_PASSWORD='; then
+if grep -qx 'POSTGRES_PASSWORD=' <<<"$merged_ws"; then
     pass "a whitespace-only existing value falls through to the template"
 else
     fail "a whitespace-only existing value falls through to the template"
@@ -216,7 +216,7 @@ INSTALL_SH="$(dirname "$0")/install.sh"
 fake_prizy_root="$(mktemp -d -p "$TMP")"
 dry_out="$(PRIZY_ROOT="$fake_prizy_root" bash "$INSTALL_SH" --dry-run --domain example.com --email ops@example.com --mail=log 2>&1 || true)"
 
-if printf '%s' "$dry_out" | grep -q 'DRY-RUN'; then
+if grep -q 'DRY-RUN' <<<"$dry_out"; then
     pass "--dry-run announces what it would do"
 else
     fail "--dry-run announces what it would do"
@@ -349,7 +349,7 @@ SMTP_ENCRYPTION="rot13"
 invalid_enc_rc=0
 invalid_enc_out="$( ( write_env_file "$GEN_TMP/.env" "$GEN_TMP/.env.production.example" ) 2>&1 )" || invalid_enc_rc=$?
 if [ "$invalid_enc_rc" -ne 0 ] \
-    && printf '%s' "$invalid_enc_out" | grep -qF "ERROR: SMTP encryption must be tls, ssl or none (got 'rot13')"; then
+    && grep -qF "ERROR: SMTP encryption must be tls, ssl or none (got 'rot13')" <<<"$invalid_enc_out"; then
     pass "an invalid SMTP encryption answer is refused"
 else
     fail "an invalid SMTP encryption answer is refused (exit $invalid_enc_rc: $invalid_enc_out)"
@@ -400,7 +400,7 @@ elif ! getent ahostsv4 example.com >/dev/null 2>&1; then
     skip "resolve_a resolves example.com via getent (no DNS from this machine)"
 else
     ip_via_getent="$(resolve_a example.com || echo '')"
-    if printf '%s' "$ip_via_getent" | grep -qE '^[0-9]{1,3}(\.[0-9]{1,3}){3}$'; then
+    if grep -qE '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' <<<"$ip_via_getent"; then
         pass "resolve_a resolves example.com via getent"
     else
         fail "resolve_a resolves example.com via getent (got '$ip_via_getent')"
@@ -415,7 +415,7 @@ if ! command -v dig >/dev/null 2>&1; then
     # Not merely unrunnable: `ln -s "$(command -v dig)" …` with no dig becomes
     # `ln -s "" …`, which under set -e aborted this whole file.
     skip "resolve_a falls back to dig when getent is unavailable (dig is not installed)"
-elif ! dig +short A example.com 2>/dev/null | grep -qE '^[0-9]{1,3}(\.[0-9]{1,3}){3}$'; then
+elif ! grep -qE '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' < <(dig +short A example.com 2>/dev/null); then
     skip "resolve_a falls back to dig when getent is unavailable (no DNS from this machine)"
 else
     FAKEBIN="$(mktemp -d)"
@@ -427,7 +427,7 @@ else
     ip_via_dig="$(resolve_a example.com || echo '')"
     PATH="$OLD_PATH"
     rm -rf "$FAKEBIN"
-    if printf '%s' "$ip_via_dig" | grep -qE '^[0-9]{1,3}(\.[0-9]{1,3}){3}$'; then
+    if grep -qE '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' <<<"$ip_via_dig"; then
         pass "resolve_a falls back to dig when getent is unavailable"
     else
         fail "resolve_a falls back to dig when getent is unavailable (got '$ip_via_dig')"
@@ -441,7 +441,7 @@ SMTP_HOST=""; SMTP_PORT=""; SMTP_USERNAME=""; SMTP_PASSWORD=""; SMTP_ENCRYPTION=
 log "--mail=log warns about what stops working"
 mail_dry="$(bash "$(dirname "$0")/install.sh" --dry-run --domain example.com \
     --email ops@example.com --mail=log 2>&1 || true)"
-if printf '%s' "$mail_dry" | grep -qi 'magic-link\|verification\|invitation'; then
+if grep -qi 'magic-link\|verification\|invitation' <<<"$mail_dry"; then
     pass "--mail=log names the features that stop working"
 else
     fail "--mail=log names the features that stop working"
@@ -523,7 +523,7 @@ assert_eq "APP_DEBUG is the template's false, not the checkout's true" "false" \
 assert_eq "LOG_LEVEL is the template's warning, not the checkout's debug" "warning" \
     "$(grep '^LOG_LEVEL=' "$FAKE_ROOT/source/.env" | cut -d= -f2-)"
 generated_redis="$(grep '^REDIS_PASSWORD=' "$FAKE_ROOT/source/.env" | cut -d= -f2- || true)"
-if printf '%s' "$generated_redis" | grep -qE '^[0-9a-f]{64}$'; then
+if grep -qE '^[0-9a-f]{64}$' <<<"$generated_redis"; then
     pass "REDIS_PASSWORD is a generated 64-character hex secret, not the checkout's null"
 else
     fail "REDIS_PASSWORD is a generated 64-character hex secret, not the checkout's null (got '$generated_redis')"
@@ -749,7 +749,7 @@ NULLENV
     write_env_file "$NULL_TMP/.env" "$NULL_TMP/.env.production.example"
 ) >/dev/null 2>&1 || true   # a step that dies must redden the assertions below, not abort the file
 null_redis="$(grep '^REDIS_PASSWORD=' "$NULL_TMP/.env" | cut -d= -f2- || true)"
-if printf '%s' "$null_redis" | grep -qE '^[0-9a-f]{64}$'; then
+if grep -qE '^[0-9a-f]{64}$' <<<"$null_redis"; then
     pass "REDIS_PASSWORD=null is treated as unset and regenerated"
 else
     fail "REDIS_PASSWORD=null is treated as unset and regenerated (got '$null_redis')"
@@ -991,7 +991,7 @@ else
 fi
 assert_eq "the clean password is the one that reaches the .env" "clean-password" \
     "$(grep '^MAIL_PASSWORD=' "$REPROMPT_TMP/.env" 2>/dev/null | cut -d= -f2- || true)"
-if printf '%s' "$reprompt_out" | grep -q 'MAIL_PASSWORD cannot contain'; then
+if grep -q 'MAIL_PASSWORD cannot contain' <<<"$reprompt_out"; then
     pass "the re-prompt says which setting was refused and why"
 else
     fail "the re-prompt says which setting was refused and why"
@@ -1053,7 +1053,7 @@ yes_dollar_out="$( (
     PRIZY_SMTP_PASSWORD='pa$sword'
     collect_mail_settings
 ) 2>&1 )" || yes_dollar_rc=$?
-if [ "$yes_dollar_rc" -ne 0 ] && printf '%s' "$yes_dollar_out" | grep -q 'PRIZY_SMTP_PASSWORD'; then
+if [ "$yes_dollar_rc" -ne 0 ] && grep -q 'PRIZY_SMTP_PASSWORD' <<<"$yes_dollar_out"; then
     pass "--yes with an unwritable PRIZY_SMTP_PASSWORD dies, naming that variable"
 else
     fail "--yes with an unwritable PRIZY_SMTP_PASSWORD dies, naming that variable (exit $yes_dollar_rc: $yes_dollar_out)"
@@ -1084,7 +1084,7 @@ done
 bad_db_rc=0
 bad_db_out="$(bash "$INSTALL_SH" --dry-run --domain example.com --email ops@example.com --mail=log \
     --db-host db.internal:5432 2>&1)" || bad_db_rc=$?
-if [ "$bad_db_rc" -ne 0 ] && printf '%s' "$bad_db_out" | grep -qF 'ERROR: --db-host must be a hostname or an IP address, with no port'; then
+if [ "$bad_db_rc" -ne 0 ] && grep -qF 'ERROR: --db-host must be a hostname or an IP address, with no port' <<<"$bad_db_out"; then
     pass "a --db-host with a port in it is refused, saying where the port goes"
 else
     fail "a --db-host with a port in it is refused, saying where the port goes (exit $bad_db_rc: $bad_db_out)"
@@ -1094,7 +1094,7 @@ for loopback in localhost 127.0.0.1 ::1; do
     loop_rc=0
     loop_out="$(bash "$INSTALL_SH" --dry-run --domain example.com --email ops@example.com --mail=log \
         --source-path "$(dirname "$0")/.." --db-host "$loopback" 2>&1)" || loop_rc=$?
-    if [ "$loop_rc" -ne 0 ] && printf '%s' "$loop_out" | grep -qF "ERROR: the database host $loopback would be Prizy's own container"; then
+    if [ "$loop_rc" -ne 0 ] && grep -qF "ERROR: the database host $loopback would be Prizy's own container" <<<"$loop_out"; then
         pass "--db-host $loopback is refused: inside Docker it is the app's own container"
     else
         fail "--db-host $loopback is refused: inside Docker it is the app's own container (exit $loop_rc: $loop_out)"
@@ -1230,7 +1230,7 @@ assert_eq "the bundled database needs no extra compose file" \
 
 ext_dry="$(bash "$INSTALL_SH" --dry-run --domain example.com --email ops@example.com --mail=log \
     --source-path "$(dirname "$0")/.." --db-host db.internal 2>&1 || true)"
-if printf '%s' "$ext_dry" | grep -q 'DRY-RUN:.*compose -f docker-compose.prod.yml -f docker-compose.external-db.yml up -d --wait'; then
+if grep -q 'DRY-RUN:.*compose -f docker-compose.prod.yml -f docker-compose.external-db.yml up -d --wait' <<<"$ext_dry"; then
     pass "--dry-run --db-host deploys with the bundled database switched off"
 else
     fail "--dry-run --db-host deploys with the bundled database switched off"
@@ -1243,7 +1243,7 @@ for prizy_var in PRIZY_DOMAIN PRIZY_EMAIL PRIZY_MAIL PRIZY_SMTP_HOST PRIZY_SMTP_
                  PRIZY_SMTP_USERNAME PRIZY_SMTP_PASSWORD PRIZY_SMTP_ENCRYPTION \
                  PRIZY_DB_HOST PRIZY_DB_PORT PRIZY_DB_NAME PRIZY_DB_USER PRIZY_DB_PASSWORD \
                  PRIZY_ROOT PRIZY_REPO_URL; do
-    printf '%s' "$help_text" | grep -q "$prizy_var" || missing_env_docs="$missing_env_docs $prizy_var"
+    grep -q "$prizy_var" <<<"$help_text" || missing_env_docs="$missing_env_docs $prizy_var"
 done
 assert_eq "--help names every PRIZY_* variable the installer reads" "" "$missing_env_docs"
 
@@ -1252,7 +1252,7 @@ log "Piped into bash, the way curl | bash runs it"
 # guard must still call main, not trip set -u on BASH_SOURCE[0] and exit 1.
 piped_rc=0
 piped_out="$(bash -s -- --help < "$INSTALL_SH" 2>&1)" || piped_rc=$?
-if [ "$piped_rc" -eq 0 ] && printf '%s' "$piped_out" | grep -q 'Prizy self-hosted installer'; then
+if [ "$piped_rc" -eq 0 ] && grep -q 'Prizy self-hosted installer' <<<"$piped_out"; then
     pass "piped into bash, --help prints the usage"
 else
     fail "piped into bash, --help prints the usage (exit $piped_rc: $piped_out)"
@@ -1275,12 +1275,12 @@ printf '#!/bin/sh\nexit 1\n' > "$DOCKER_BIN/docker"
 chmod +x "$DOCKER_BIN/docker"
 daemon_rc=0
 daemon_out="$( ( PATH="$DOCKER_BIN"; OPT_DRY_RUN=0; check_docker_version ) 2>&1 )" || daemon_rc=$?
-if [ "$daemon_rc" -ne 0 ] && printf '%s' "$daemon_out" | grep -q 'daemon is not reachable'; then
+if [ "$daemon_rc" -ne 0 ] && grep -q 'daemon is not reachable' <<<"$daemon_out"; then
     pass "an unreachable docker daemon is reported as unreachable"
 else
     fail "an unreachable docker daemon is reported as unreachable (exit $daemon_rc: $daemon_out)"
 fi
-if printf '%s' "$daemon_out" | grep -q 'too old'; then
+if grep -q 'too old' <<<"$daemon_out"; then
     fail "an unreachable docker daemon is never called too old"
 else
     pass "an unreachable docker daemon is never called too old"
@@ -1289,7 +1289,7 @@ fi
 printf '#!/bin/sh\necho 20.10.5\n' > "$DOCKER_BIN/docker"
 old_docker_rc=0
 old_docker_out="$( ( PATH="$DOCKER_BIN"; OPT_DRY_RUN=0; check_docker_version ) 2>&1 )" || old_docker_rc=$?
-if [ "$old_docker_rc" -ne 0 ] && printf '%s' "$old_docker_out" | grep -q 'too old'; then
+if [ "$old_docker_rc" -ne 0 ] && grep -q 'too old' <<<"$old_docker_out"; then
     pass "a reachable docker older than 24 is refused as too old"
 else
     fail "a reachable docker older than 24 is refused as too old (exit $old_docker_rc: $old_docker_out)"
@@ -1314,7 +1314,7 @@ full_dry="$(bash "$INSTALL_SH" --dry-run --domain example.com --email ops@exampl
 # 'docker compose' grep whether or not deploy() actually ran. A DRY-RUN line
 # naming both compose and build can only come from deploy()'s own build
 # command.
-if printf '%s' "$full_dry" | grep -qE 'DRY-RUN:.*compose.*build'; then
+if grep -qE 'DRY-RUN:.*compose.*build' <<<"$full_dry"; then
     pass "--dry-run reaches the deploy step"
 else
     fail "--dry-run reaches the deploy step"
@@ -1324,7 +1324,7 @@ fi
 # Real execution happens inside the container at `up` time, via the one-shot
 # migrate service that docker-compose.prod.yml gates with
 # depends_on: condition: service_completed_successfully.
-if printf '%s' "$full_dry" | grep -q 'migrate'; then
+if grep -q 'migrate' <<<"$full_dry"; then
     pass "--dry-run runs migrations as part of the deploy"
 else
     fail "--dry-run runs migrations as part of the deploy"
@@ -1332,17 +1332,17 @@ fi
 # The .env-* glob is wider than the checkout's own .env: it also deletes a
 # file an operator left in the source directory. The old info line fired only
 # when the checkout carried a .env, and named only that file.
-if printf '%s' "$full_dry" | grep -qE 'removing .*/\.env and any .*/\.env-\* files'; then
+if grep -qE 'removing .*/\.env and any .*/\.env-\* files' <<<"$full_dry"; then
     pass "the run says which .env files it removes from the source directory"
 else
     fail "the run says which .env files it removes from the source directory"
 fi
-if printf '%s' "$full_dry" | grep -q 'https://example.com/signup'; then
+if grep -q 'https://example.com/signup' <<<"$full_dry"; then
     pass "the closing instruction names /signup"
 else
     fail "the closing instruction names /signup"
 fi
-if printf '%s' "$full_dry" | grep -qE 'https://example\.com/?$'; then
+if grep -qE 'https://example\.com/?$' <<<"$full_dry"; then
     fail "the closing instruction never points at the bare domain (it 500s)"
 else
     pass "the closing instruction never points at the bare domain (it 500s)"
@@ -1355,12 +1355,12 @@ fi
 # carries only the ACME challenge handler. Every successful install therefore
 # ended on a warning. Anchored on the DRY-RUN: prefix, which only run() prints,
 # so this reads the command that would actually execute.
-if printf '%s' "$full_dry" | grep -qE 'DRY-RUN:.*exec -T web wget .*127\.0\.0\.1:2020/health'; then
+if grep -qE 'DRY-RUN:.*exec -T web wget .*127\.0\.0\.1:2020/health' <<<"$full_dry"; then
     pass "the closing check probes /health on the internal listener inside the web container"
 else
     fail "the closing check probes /health on the internal listener inside the web container"
 fi
-if printf '%s' "$full_dry" | grep -q '127\.0\.0\.1:80'; then
+if grep -q '127\.0\.0\.1:80' <<<"$full_dry"; then
     fail "the closing check never probes the published HTTP port, which cannot answer"
 else
     pass "the closing check never probes the published HTTP port, which cannot answer"
@@ -1368,7 +1368,7 @@ fi
 
 realtime_dry="$(bash "$INSTALL_SH" --dry-run --domain example.com --email ops@example.com \
     --mail=log --with-realtime --source-path "$(dirname "$0")/.." 2>&1 || true)"
-if printf '%s' "$realtime_dry" | grep -q 'VITE_REVERB_APP_KEY'; then
+if grep -q 'VITE_REVERB_APP_KEY' <<<"$realtime_dry"; then
     pass "--with-realtime passes VITE_REVERB_APP_KEY into the build"
 else
     fail "--with-realtime passes VITE_REVERB_APP_KEY into the build"
@@ -1377,12 +1377,12 @@ fi
 # text also mentions compose_cmd()'s output, which includes --profile
 # realtime whenever OPT_WITH_REALTIME is set — a bare 'realtime' grep would
 # pass even if deploy() never ran.
-if printf '%s' "$realtime_dry" | grep -q 'DRY-RUN:.*--profile realtime'; then
+if grep -q 'DRY-RUN:.*--profile realtime' <<<"$realtime_dry"; then
     pass "--with-realtime selects the realtime compose profile"
 else
     fail "--with-realtime selects the realtime compose profile"
 fi
-if printf '%s' "$full_dry" | grep -q 'VITE_REVERB_APP_KEY'; then
+if grep -q 'VITE_REVERB_APP_KEY' <<<"$full_dry"; then
     fail "without --with-realtime no VITE_* value is compiled in"
 else
     pass "without --with-realtime no VITE_* value is compiled in"
@@ -1420,8 +1420,8 @@ assert_eq "with no settings given, all three are asked for and taken" \
 # `read -p` prints its prompt only when stdin is a terminal, so a regression to
 # it would leave these questions invisible — to this suite, and to anyone who
 # runs the installer over plain ssh.
-if printf '%s' "$ask_out" | grep -q 'Domain: ' && printf '%s' "$ask_out" | grep -q "Let's Encrypt email: " \
-    && printf '%s' "$ask_out" | grep -q 'Email delivery (smtp/log): '; then
+if grep -q 'Domain: ' <<<"$ask_out" && grep -q "Let's Encrypt email: " <<<"$ask_out" \
+    && grep -q 'Email delivery (smtp/log): ' <<<"$ask_out"; then
     pass "every question prints its prompt"
 else
     fail "every question prints its prompt (got: $ask_out)"
@@ -1430,9 +1430,9 @@ fi
 ask_out="$(ask_as_person $'localhost\nexample.com\nnope\nops@example.com\nemail\nsmtp\n')" || true
 assert_eq "an answer the flag would refuse is asked again, not accepted" \
     "RESULT example.com ops@example.com smtp" "$(last_line "$ask_out")"
-if printf '%s' "$ask_out" | grep -q 'enter a lowercase domain' \
-    && printf '%s' "$ask_out" | grep -q 'enter a real, deliverable address' \
-    && printf '%s' "$ask_out" | grep -q 'answer smtp or log'; then
+if grep -q 'enter a lowercase domain' <<<"$ask_out" \
+    && grep -q 'enter a real, deliverable address' <<<"$ask_out" \
+    && grep -q 'answer smtp or log' <<<"$ask_out"; then
     pass "a refused answer says what a valid one looks like"
 else
     fail "a refused answer says what a valid one looks like (got: $ask_out)"
@@ -1451,7 +1451,7 @@ eof_rc=0
 eof_out="$(timeout 10 bash -c 'source "$1"; is_interactive() { return 0; }
     PRIZY_ROOT="$2"; SOURCE_DIR="$2/source"; resolve_required' _ "$INSTALL_SH" "$ASK_ROOT/fresh" \
     < /dev/null 2>&1)" || eof_rc=$?
-if [ "$eof_rc" -ne 0 ] && [ "$eof_rc" -ne 124 ] && printf '%s' "$eof_out" | grep -q 'input closed'; then
+if [ "$eof_rc" -ne 0 ] && [ "$eof_rc" -ne 124 ] && grep -q 'input closed' <<<"$eof_out"; then
     pass "end of input stops the install instead of asking forever"
 else
     fail "end of input stops the install instead of asking forever (exit $eof_rc: $eof_out)"
@@ -1459,8 +1459,8 @@ fi
 
 ask_out="$(ASK_DOMAIN=example.com ASK_MAIL=log ask_as_person $'ops@example.com\n')" || true
 if [ "$(last_line "$ask_out")" = "RESULT example.com ops@example.com log" ] \
-    && ! printf '%s' "$ask_out" | grep -q 'Domain' \
-    && ! printf '%s' "$ask_out" | grep -q 'Email delivery'; then
+    && ! grep -q 'Domain' <<<"$ask_out" \
+    && ! grep -q 'Email delivery' <<<"$ask_out"; then
     pass "only the settings left out are asked for"
 else
     fail "only the settings left out are asked for (got: $ask_out)"
@@ -1468,7 +1468,7 @@ fi
 
 ask_out="$(ASK_DOMAIN=example.com ASK_EMAIL=ops@example.com ASK_MAIL=log ask_as_person 'unread')" || true
 if [ "$(last_line "$ask_out")" = "RESULT example.com ops@example.com log" ] \
-    && ! printf '%s' "$ask_out" | grep -q 'A few answers'; then
+    && ! grep -q 'A few answers' <<<"$ask_out"; then
     pass "with every setting given, nothing is asked"
 else
     fail "with every setting given, nothing is asked (got: $ask_out)"
@@ -1476,8 +1476,8 @@ fi
 
 yes_rc=0
 yes_out="$(ASK_YES=1 ask_as_person $'example.com\nops@example.com\nlog\n')" || yes_rc=$?
-if [ "$yes_rc" -ne 0 ] && printf '%s' "$yes_out" | grep -qF 'missing --domain --email --mail=smtp|log' \
-    && ! printf '%s' "$yes_out" | grep -q 'Domain: '; then
+if [ "$yes_rc" -ne 0 ] && grep -qF 'missing --domain --email --mail=smtp|log' <<<"$yes_out" \
+    && ! grep -q 'Domain: ' <<<"$yes_out"; then
     pass "--yes never asks: every missing setting is named and the run stops"
 else
     fail "--yes never asks: every missing setting is named and the run stops (exit $yes_rc: $yes_out)"
@@ -1492,7 +1492,7 @@ tty_out="$( (
     OPT_DOMAIN=""; OPT_EMAIL=""; OPT_MAIL=""; OPT_YES=0
     resolve_required
 ) <<< $'example.com\nops@example.com\nlog' 2>&1)" || tty_rc=$?
-if [ "$tty_rc" -ne 0 ] && printf '%s' "$tty_out" | grep -q 'ssh -t'; then
+if [ "$tty_rc" -ne 0 ] && grep -q 'ssh -t' <<<"$tty_out"; then
     pass "with no terminal to ask on, a missing setting stops the run and says how to be asked"
 else
     fail "with no terminal to ask on, a missing setting stops the run and says how to be asked (exit $tty_rc: $tty_out)"
@@ -1506,7 +1506,7 @@ printf 'APP_BASE_DOMAIN=prizy.example.org\nACME_EMAIL=ops@example.org\nMAIL_MAIL
 ask_out="$(ask_as_person $'\n\n\n' "$RERUN_ROOT")" || true
 assert_eq "Enter three times keeps the installed domain, email and mail choice" \
     "RESULT prizy.example.org ops@example.org smtp" "$(last_line "$ask_out")"
-if printf '%s' "$ask_out" | grep -qF 'Domain [prizy.example.org]: '; then
+if grep -qF 'Domain [prizy.example.org]: ' <<<"$ask_out"; then
     pass "the installed value is shown as the default"
 else
     fail "the installed value is shown as the default (got: $ask_out)"
@@ -1532,8 +1532,8 @@ mkdir -p "$ODD_ROOT/source"
 printf 'APP_BASE_DOMAIN=localhost\nACME_EMAIL=\nMAIL_MAILER=array\n' > "$ODD_ROOT/source/.env"
 ask_out="$(ask_as_person $'example.com\nops@example.com\nlog\n' "$ODD_ROOT")" || true
 if [ "$(last_line "$ask_out")" = "RESULT example.com ops@example.com log" ] \
-    && ! printf '%s' "$ask_out" | grep -qF '[localhost]' \
-    && ! printf '%s' "$ask_out" | grep -qF '[array]'; then
+    && ! grep -qF '[localhost]' <<<"$ask_out" \
+    && ! grep -qF '[array]' <<<"$ask_out"; then
     pass "a stored value the flag would refuse is never offered as a default"
 else
     fail "a stored value the flag would refuse is never offered as a default (got: $ask_out)"
@@ -1552,8 +1552,8 @@ main_rc=0
 main_out="$(PRIZY_ROOT="$ASK_ROOT/main" timeout 60 setsid -w bash -c 'source "$1"; shift; is_interactive() { return 0; }; main "$@"' \
     _ "$INSTALL_SH" --dry-run --source-path "$(dirname "$0")/.." \
     <<< $'example.com\nops@example.com\nlog' 2>&1)" || main_rc=$?
-if [ "$main_rc" -eq 0 ] && printf '%s' "$main_out" | grep -q 'Domain: ' \
-    && printf '%s' "$main_out" | grep -q 'would write .*/.env for example.com'; then
+if [ "$main_rc" -eq 0 ] && grep -q 'Domain: ' <<<"$main_out" \
+    && grep -q 'would write .*/.env for example.com' <<<"$main_out"; then
     pass "bash install.sh with no settings asks, then installs with the answers"
 else
     fail "bash install.sh with no settings asks, then installs with the answers (exit $main_rc: $main_out)"
@@ -1561,8 +1561,8 @@ fi
 
 bare_rc=0
 bare_out="$(timeout 60 setsid -w bash "$INSTALL_SH" --dry-run < /dev/null 2>&1)" || bare_rc=$?
-if [ "$bare_rc" -ne 0 ] && printf '%s' "$bare_out" | grep -qF 'missing --domain --email --mail=smtp|log' \
-    && ! printf '%s' "$bare_out" | grep -q 'Preflight'; then
+if [ "$bare_rc" -ne 0 ] && grep -qF 'missing --domain --email --mail=smtp|log' <<<"$bare_out" \
+    && ! grep -q 'Preflight' <<<"$bare_out"; then
     pass "with no settings and no terminal, the installer stops before doing anything"
 else
     fail "with no settings and no terminal, the installer stops before doing anything (exit $bare_rc: $bare_out)"
@@ -1576,7 +1576,7 @@ pipe_rc=0
 # SC2002: a pipe, exactly as curl hands one over; a file on stdin is not the same.
 # shellcheck disable=SC2002
 pipe_out="$(cat "$INSTALL_SH" | bash -s -- --help 2>&1)" || pipe_rc=$?
-if [ "$pipe_rc" -eq 0 ] && printf '%s' "$pipe_out" | grep -q '^Settings (asked for when omitted):$'; then
+if [ "$pipe_rc" -eq 0 ] && grep -q '^Settings (asked for when omitted):$' <<<"$pipe_out"; then
     pass "piped into bash, the installer runs"
 else
     fail "piped into bash, the installer runs (exit $pipe_rc: $pipe_out)"
@@ -1590,8 +1590,8 @@ nopty_rc=0
 # shellcheck disable=SC2002
 nopty_out="$(cat "$INSTALL_SH" | timeout 60 setsid -w bash -s -- --dry-run 2>&1)" || nopty_rc=$?
 if [ "$nopty_rc" -ne 0 ] && [ "$nopty_rc" -ne 124 ] \
-    && printf '%s' "$nopty_out" | grep -qF 'missing --domain --email --mail=smtp|log' \
-    && ! printf '%s' "$nopty_out" | grep -q 'Preflight'; then
+    && grep -qF 'missing --domain --email --mail=smtp|log' <<<"$nopty_out" \
+    && ! grep -q 'Preflight' <<<"$nopty_out"; then
     pass "piped with no terminal, a missing setting stops the run and names the flags"
 else
     fail "piped with no terminal, a missing setting stops the run and names the flags (exit $nopty_rc: $nopty_out)"
@@ -1600,15 +1600,15 @@ fi
 # In a terminal, the questions are asked and answered there although stdin is
 # the script. `script` gives the pipeline a terminal the way an ssh -t session
 # does; the answers are typed once the first question is waiting.
-if script --version 2>/dev/null | grep -q util-linux; then
+if grep -q util-linux < <(script --version 2>/dev/null); then
     pipe_abs="$(cd "$(dirname "$INSTALL_SH")" && pwd)/install.sh"
     repo_abs="$(cd "$(dirname "$INSTALL_SH")/.." && pwd)"
     typed_rc=0
     typed_out="$({ sleep 2; printf 'example.com\nops@example.com\nlog\n'; } \
         | timeout 60 script -qec "cat '$pipe_abs' | PRIZY_ROOT='$ASK_ROOT/piped' bash -s -- --dry-run --source-path '$repo_abs'" /dev/null 2>&1 \
         | tr -d '\r')" || typed_rc=$?
-    if [ "$typed_rc" -eq 0 ] && printf '%s' "$typed_out" | grep -q 'Domain: ' \
-        && printf '%s' "$typed_out" | grep -q 'would write .*/.env for example.com'; then
+    if [ "$typed_rc" -eq 0 ] && grep -q 'Domain: ' <<<"$typed_out" \
+        && grep -q 'would write .*/.env for example.com' <<<"$typed_out"; then
         pass "piped in a terminal, the questions are asked and answered there"
     else
         fail "piped in a terminal, the questions are asked and answered there (exit $typed_rc: $typed_out)"
@@ -1645,7 +1645,7 @@ count_of() { printf '%s' "$2" | grep -o -- "$1" | wc -l | tr -d ' '; }
 pw_out="$(ask_smtp "$PW_ROOT" $'\n\n\n\n\n')" || true
 assert_eq "Enter at the password question keeps the live password" \
     "KEPT Tr0ub4dor-horse" "$(last_line "$pw_out")"
-if printf '%s' "$pw_out" | grep -qF 'SMTP password [********]: ' \
+if grep -qF 'SMTP password [********]: ' <<<"$pw_out" \
     && [ "$(count_of 'Tr0ub4dor-horse' "$pw_out")" -eq 1 ]; then
     pass "a re-run shows the live password as a mask, never as itself"
 else
@@ -1665,7 +1665,7 @@ fi
 # by the same rule every other SMTP value follows.
 ws_out="$(ask_smtp "$PW_ROOT/none" $'smtp.example.org\n587\nprizy\n lead-space\nGood-Pass-1\ntls\n')" || true
 if [ "$(last_line "$ws_out")" = "KEPT Good-Pass-1" ] \
-    && printf '%s' "$ws_out" | grep -q 'MAIL_PASSWORD cannot contain whitespace'; then
+    && grep -q 'MAIL_PASSWORD cannot contain whitespace' <<<"$ws_out"; then
     pass "a typed password with edge whitespace is refused, not trimmed"
 else
     fail "a typed password with edge whitespace is refused, not trimmed (got: $ws_out)"
@@ -1676,7 +1676,7 @@ fi
 # off. The keystrokes arrive after a pause, once the question is waiting — a
 # slow machine can only make this fail, never pass wrongly.
 install_abs="$(cd "$(dirname "$INSTALL_SH")" && pwd)/install.sh"
-if script --version 2>/dev/null | grep -q util-linux; then
+if grep -q util-linux < <(script --version 2>/dev/null); then
     PTY_SH="$TMP/typed-password.sh"
     # SC2016: these lines are a script for the inner bash; its $1 and $SMTP_PASSWORD.
     # shellcheck disable=SC2016
@@ -1684,7 +1684,7 @@ if script --version 2>/dev/null | grep -q util-linux; then
         'printf "got=%s\n" "$SMTP_PASSWORD"' > "$PTY_SH"
     pty_out="$({ sleep 2; printf 'Typed-Secret-7\n'; } \
         | script -qec "bash '$PTY_SH' '$install_abs'" /dev/null 2>&1 | tr -d '\r')" || true
-    if printf '%s' "$pty_out" | grep -q 'got=Typed-Secret-7' \
+    if grep -q 'got=Typed-Secret-7' <<<"$pty_out" \
         && [ "$(count_of 'Typed-Secret-7' "$pty_out")" -eq 1 ]; then
         pass "a typed SMTP password is not echoed to the terminal"
     else
@@ -1755,7 +1755,7 @@ assert_eq "the RHEL family installs them with dnf" \
 pre_bin="$(new_fake_bin)"; pre_rc=0
 pre_out="$( ( PATH="$pre_bin"; STUB_PM_FAIL=1; export STUB_PM_FAIL; OS_FAMILY=debian; OPT_SOURCE_PATH=""; OPT_DRY_RUN=0
     ensure_prerequisites ) 2>&1 )" || pre_rc=$?
-if [ "$pre_rc" -ne 0 ] && printf '%s' "$pre_out" | grep -q 'ERROR: could not install openssl curl git'; then
+if [ "$pre_rc" -ne 0 ] && grep -q 'ERROR: could not install openssl curl git' <<<"$pre_out"; then
     pass "a package manager that fails stops the run with what to do"
 else
     fail "a package manager that fails stops the run with what to do (exit $pre_rc: $pre_out)"
@@ -1764,7 +1764,7 @@ fi
 pre_bin="$(new_fake_bin)"; pre_rc=0
 pre_out="$( ( PATH="$pre_bin"; STUB_PM_NOOP=1; export STUB_PM_NOOP; OS_FAMILY=debian; OPT_SOURCE_PATH=""; OPT_DRY_RUN=0
     ensure_prerequisites ) 2>&1 )" || pre_rc=$?
-if [ "$pre_rc" -ne 0 ] && printf '%s' "$pre_out" | grep -q 'still missing after installing it'; then
+if [ "$pre_rc" -ne 0 ] && grep -q 'still missing after installing it' <<<"$pre_out"; then
     pass "a tool the package manager did not actually install is caught"
 else
     fail "a tool the package manager did not actually install is caught (exit $pre_rc: $pre_out)"
@@ -1773,7 +1773,7 @@ fi
 pre_bin="$(new_fake_bin)"
 pre_out="$( ( PATH="$pre_bin"; OS_FAMILY=debian; OPT_SOURCE_PATH=""; OPT_DRY_RUN=1; ensure_prerequisites ) 2>&1 )" || true
 if [ "$(calls_of "$pre_bin")" = "none" ] \
-    && printf '%s' "$pre_out" | grep -q 'DRY-RUN: apt-get install -y -q ca-certificates openssl curl git'; then
+    && grep -q 'DRY-RUN: apt-get install -y -q ca-certificates openssl curl git' <<<"$pre_out"; then
     pass "--dry-run names the tools it would install and installs none"
 else
     fail "--dry-run names the tools it would install and installs none (calls: $(calls_of "$pre_bin"); $pre_out)"
@@ -1784,7 +1784,7 @@ fi
 pre_bin="$(new_fake_bin)"
 for tool in uname awk df; do ln -s "$(command -v "$tool")" "$pre_bin/$tool"; done
 pre_out="$( ( PATH="$pre_bin"; OPT_SOURCE_PATH=""; OPT_DRY_RUN=1; preflight ) 2>&1 )" || true
-if printf '%s' "$pre_out" | grep -q 'installing missing tools: openssl curl git'; then
+if grep -q 'installing missing tools: openssl curl git' <<<"$pre_out"; then
     pass "preflight installs the missing tools"
 else
     fail "preflight installs the missing tools (got: $pre_out)"
@@ -1809,7 +1809,7 @@ new_docker_bin() {
 
 dk_bin="$(new_docker_bin)"; dk_rc=0
 dk_out="$( ( PATH="$dk_bin"; OS_FAMILY=debian; OPT_DRY_RUN=0; ensure_docker ) 2>&1 )" || dk_rc=$?
-if [ "$dk_rc" -eq 0 ] && printf '%s' "$dk_out" | grep -q 'the get.docker.com script failed'; then
+if [ "$dk_rc" -eq 0 ] && grep -q 'the get.docker.com script failed' <<<"$dk_out"; then
     pass "a get.docker.com download that fails is reported, not taken for success"
 else
     fail "a get.docker.com download that fails is reported, not taken for success (exit $dk_rc: $dk_out)"
@@ -1849,7 +1849,7 @@ for failing in "debian update" "debian install" "rhel install"; do
     fb_rc=0
     # shellcheck disable=SC2086  # "family subcommand", split on purpose
     fb_out="$(fallback_fails_at $failing)" || fb_rc=$?
-    if [ "$fb_rc" -ne 0 ] && printf '%s' "$fb_out" | grep -q 'ERROR: .*Install Docker Engine 24 or newer'; then
+    if [ "$fb_rc" -ne 0 ] && grep -q 'ERROR: .*Install Docker Engine 24 or newer' <<<"$fb_out"; then
         pass "a $failing failure in the fallback stops with what to do, not a raw exit"
     else
         fail "a $failing failure in the fallback stops with what to do, not a raw exit (exit $fb_rc: $fb_out)"
@@ -1917,7 +1917,7 @@ chmod +x "$DRYREL_BIN/git"
 dryrel_out="$(PATH="$DRYREL_BIN:$PATH" PRIZY_ROOT="$(mktemp -d -p "$TMP")" PRIZY_REPO_URL=https://example.invalid/prizy.git \
     bash "$INSTALL_SH" --dry-run \
     --domain example.com --email ops@example.com --mail=log 2>&1)" || true
-if printf '%s' "$dryrel_out" | grep -qF 'cloning https://example.invalid/prizy.git at <latest release>' \
+if grep -qF 'cloning https://example.invalid/prizy.git at <latest release>' <<<"$dryrel_out" \
     && [ ! -e "$DRYREL_BIN/calls" ]; then
     pass "--dry-run with no --ref names the latest release without reading the repository"
 else
@@ -1938,7 +1938,7 @@ gerr_rc=0
 # shellcheck disable=SC2030,SC2031
 gerr_out="$( ( PATH="$GITERR_BIN:$PATH"; PRIZY_ROOT="$GITERR_ROOT"; SOURCE_DIR="$GITERR_ROOT/source"
     OPT_SOURCE_PATH=""; OPT_REF="main"; OPT_DRY_RUN=0; fetch_source ) 2>&1 )" || gerr_rc=$?
-if [ "$gerr_rc" -ne 0 ] && printf '%s' "$gerr_out" | grep -q 'git said: fatal: .*Could not resolve host'; then
+if [ "$gerr_rc" -ne 0 ] && grep -q 'git said: fatal: .*Could not resolve host' <<<"$gerr_out"; then
     pass "an unreadable repository is reported with git's own reason"
 else
     fail "an unreadable repository is reported with git's own reason (exit $gerr_rc: $gerr_out)"
@@ -1956,7 +1956,7 @@ gerr_rc=0
 # shellcheck disable=SC2030,SC2031
 gerr_out="$( ( PATH="$GITERR_BIN:$PATH"; PRIZY_ROOT="$GITERR_ROOT"; SOURCE_DIR="$GITERR_ROOT/source"
     OPT_SOURCE_PATH=""; OPT_REF=""; OPT_DRY_RUN=0; fetch_source ) 2>&1 )" || gerr_rc=$?
-if [ "$gerr_rc" -ne 0 ] && printf '%s' "$gerr_out" | grep -q 'git said: fatal: .*Could not resolve host' \
+if [ "$gerr_rc" -ne 0 ] && grep -q 'git said: fatal: .*Could not resolve host' <<<"$gerr_out" \
     && ! grep -q 'GIT_TERMINAL_PROMPT=unset' "$GITERR_BIN/calls"; then
     pass "with no --ref, an unreadable repository is reported with git's own reason"
 else
@@ -1979,7 +1979,7 @@ refuses() {
     local description="$1" expected="$2" rc=0 out
     shift 2
     out="$(timeout 60 "$@" 2>&1)" || rc=$?
-    if [ "$rc" -ne 0 ] && [ "$rc" -ne 124 ] && printf '%s' "$out" | grep -qF -- "ERROR: $expected"; then
+    if [ "$rc" -ne 0 ] && [ "$rc" -ne 124 ] && grep -qF -- "ERROR: $expected" <<<"$out"; then
         pass "$description"
     else
         fail "$description (exit $rc: $out)"
@@ -2132,8 +2132,8 @@ E2E_ROOT="$E2E_DIR/prizy"
 first_rc=0
 first_out="$(e2e_install "$E2E_ROOT" PRIZY_SMTP_HOST=smtp.example.org \
     PRIZY_SMTP_USERNAME=prizy PRIZY_SMTP_PASSWORD=S3cret-e2e)" || first_rc=$?
-if [ "$first_rc" -eq 0 ] && printf '%s' "$first_out" | grep -q 'Prizy is installed' \
-    && printf '%s' "$first_out" | grep -q 'https://prizy.example.com/signup'; then
+if [ "$first_rc" -eq 0 ] && grep -q 'Prizy is installed' <<<"$first_out" \
+    && grep -q 'https://prizy.example.com/signup' <<<"$first_out"; then
     pass "a fresh install runs every step to the end"
 else
     fail "a fresh install runs every step to the end (exit $first_rc: $first_out)"
@@ -2175,7 +2175,7 @@ first_env="$(cat "$E2E_ENV")"
 : > "$E2E_DIR/docker-calls"
 second_rc=0
 second_out="$(e2e_install "$E2E_ROOT")" || second_rc=$?
-if [ "$second_rc" -eq 0 ] && printf '%s' "$second_out" | grep -q 'Prizy is installed'; then
+if [ "$second_rc" -eq 0 ] && grep -q 'Prizy is installed' <<<"$second_out"; then
     pass "re-running the same command upgrades to the end"
 else
     fail "re-running the same command upgrades to the end (exit $second_rc: $second_out)"
@@ -2206,8 +2206,8 @@ fi
 # before anything is built.
 dns_rc=0
 dns_out="$(e2e_install "$E2E_DIR/dns-down" STUB_DNS_DOWN=1 PRIZY_SMTP_HOST=smtp.example.org)" || dns_rc=$?
-if [ "$dns_rc" -eq 0 ] && printf '%s' "$dns_out" | grep -q 'does not resolve' \
-    && printf '%s' "$dns_out" | grep -q 'Prizy is installed'; then
+if [ "$dns_rc" -eq 0 ] && grep -q 'does not resolve' <<<"$dns_out" \
+    && grep -q 'Prizy is installed' <<<"$dns_out"; then
     pass "DNS that is not ready yet is a warning, and the install still finishes"
 else
     fail "DNS that is not ready yet is a warning, and the install still finishes (exit $dns_rc: $dns_out)"
@@ -2215,7 +2215,7 @@ fi
 : > "$E2E_DIR/docker-calls"
 dns_rc=0
 dns_out="$(e2e_install "$E2E_DIR/dns-strict" STUB_DNS_DOWN=1 PRIZY_SMTP_HOST=smtp.example.org -- --require-dns)" || dns_rc=$?
-if [ "$dns_rc" -ne 0 ] && printf '%s' "$dns_out" | grep -q 'ERROR: DNS is not ready and --require-dns was given' \
+if [ "$dns_rc" -ne 0 ] && grep -q 'ERROR: DNS is not ready and --require-dns was given' <<<"$dns_out" \
     && ! grep -q ' build' "$E2E_DIR/docker-calls"; then
     pass "--require-dns stops before building when DNS is not ready"
 else
@@ -2250,7 +2250,7 @@ ext_rc=0
 ext_out="$(e2e_install "$ext_root" PRIZY_SMTP_HOST=smtp.example.org PRIZY_DB_PASSWORD=Ext-Db-Pass-9 \
     -- --db-host db.internal.example --db-name defaultdb)" || ext_rc=$?
 ext_env="$ext_root/source/.env"
-if [ "$ext_rc" -eq 0 ] && printf '%s' "$ext_out" | grep -q 'Database: db.internal.example:5432 (database defaultdb, role prizy_app)'; then
+if [ "$ext_rc" -eq 0 ] && grep -q 'Database: db.internal.example:5432 (database defaultdb, role prizy_app)' <<<"$ext_out"; then
     pass "an external-database install runs to the end and names the server it uses"
 else
     fail "an external-database install runs to the end and names the server it uses (exit $ext_rc: $ext_out)"
@@ -2301,7 +2301,7 @@ fi
 : > "$E2E_DIR/docker-calls"
 back_rc=0
 back_out="$(e2e_install "$move_root" -- --db-host postgres)" || back_rc=$?
-if [ "$back_rc" -eq 0 ] && printf '%s' "$back_out" | grep -qF 'going back from 10.0.0.3 to the bundled database' \
+if [ "$back_rc" -eq 0 ] && grep -qF 'going back from 10.0.0.3 to the bundled database' <<<"$back_out" \
     && [ "$(env_of DB_HOST "$move_root/source/.env") $(env_of DB_PORT "$move_root/source/.env") $(env_of DB_DATABASE "$move_root/source/.env") $(env_of DB_USERNAME "$move_root/source/.env") $(env_of PRIZY_APP_DB_PASSWORD "$move_root/source/.env")" = "postgres 5432 prizy prizy_app $move_pw" ] \
     && grep -qxF "$move_root/source|compose -f docker-compose.prod.yml up -d --wait" "$E2E_DIR/docker-calls"; then
     pass "--db-host postgres goes back to the bundled database, password unchanged, and says what that means"
@@ -2313,9 +2313,9 @@ fi
 # on an external database carry the check's refusal.
 fail_rc=0
 fail_out="$(e2e_install "$E2E_DIR/up-fails" STUB_UP_FAILS=1 PRIZY_SMTP_HOST=smtp.example.org)" || fail_rc=$?
-if [ "$fail_rc" -ne 0 ] && printf '%s' "$fail_out" | grep -qF 'migrate-1  Exited (1)' \
-    && printf '%s' "$fail_out" | grep -qF 'The role prizy is a superuser.' \
-    && printf '%s' "$fail_out" | grep -qF 'ERROR: the stack did not start'; then
+if [ "$fail_rc" -ne 0 ] && grep -qF 'migrate-1  Exited (1)' <<<"$fail_out" \
+    && grep -qF 'The role prizy is a superuser.' <<<"$fail_out" \
+    && grep -qF 'ERROR: the stack did not start' <<<"$fail_out"; then
     pass "a stack that does not start ends on each service's state, the migrate step's last lines and an ERROR"
 else
     fail "a stack that does not start ends on each service's state, the migrate step's last lines and an ERROR (exit $fail_rc: $fail_out)"
@@ -2342,7 +2342,7 @@ fi
 # The README's one-liner, end to end and not dry: piped into bash in a
 # terminal, the settings passed through `bash -s --`, and the SMTP settings —
 # password included — asked for and typed at that terminal.
-if script --version 2>/dev/null | grep -q util-linux; then
+if grep -q util-linux < <(script --version 2>/dev/null); then
     piped_root="$E2E_DIR/piped"
     piped_rc=0
     # SC2031: the stand-ins go first on PATH for the installer's process only.
@@ -2350,7 +2350,7 @@ if script --version 2>/dev/null | grep -q util-linux; then
     piped_out="$({ sleep 2; printf 'smtp.typed.example\n2525\ntyped-user\nTyped-Pass-3\ntls\n'; } \
         | timeout 120 script -qec "cat '$install_abs' | env PRIZY_ROOT='$piped_root' PATH='$E2E_BIN:$PATH' bash -s -- --domain prizy.example.com --email ops@example.com --mail=smtp --source-path '$E2E_SRC'" /dev/null 2>&1 \
         | tr -d '\r')" || piped_rc=$?
-    if [ "$piped_rc" -eq 0 ] && printf '%s' "$piped_out" | grep -q 'Prizy is installed'; then
+    if [ "$piped_rc" -eq 0 ] && grep -q 'Prizy is installed' <<<"$piped_out"; then
         pass "piped into bash in a terminal, a real install runs to the end"
     else
         fail "piped into bash in a terminal, a real install runs to the end (exit $piped_rc: $piped_out)"
@@ -2372,7 +2372,7 @@ e2e_refuses() {
     shift 2
     : > "$E2E_DIR/docker-calls"
     out="$(e2e_install "$@")" || rc=$?
-    if [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -qF "ERROR: $expected" \
+    if [ "$rc" -ne 0 ] && grep -qF "ERROR: $expected" <<<"$out" \
         && ! grep -q ' build' "$E2E_DIR/docker-calls"; then
         pass "$description"
     else
@@ -2401,7 +2401,7 @@ old_rc=0
 old_out="$(env PRIZY_ROOT="$E2E_DIR/old-release" PATH="$E2E_BIN:$PATH" PRIZY_SMTP_HOST=smtp.example.org PRIZY_DB_PASSWORD=x \
     bash "$INSTALL_SH" --yes --domain prizy.example.com --email ops@example.com --mail=smtp \
     --source-path "$OLD_SRC" --db-host db.internal.example < /dev/null 2>&1)" || old_rc=$?
-if [ "$old_rc" -ne 0 ] && printf '%s' "$old_out" | grep -qF 'ERROR: this version of Prizy cannot use an external database' \
+if [ "$old_rc" -ne 0 ] && grep -qF 'ERROR: this version of Prizy cannot use an external database' <<<"$old_out" \
     && ! grep -q ' build' "$E2E_DIR/docker-calls"; then
     pass "a release without external-database support refuses --db-host before building"
 else
