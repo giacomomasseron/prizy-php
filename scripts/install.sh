@@ -247,7 +247,7 @@ merge_env() {
 # creating anything, and the assertion passes either way.
 PRIZY_ROOT="${PRIZY_ROOT:-/data/prizy}"
 SOURCE_DIR="$PRIZY_ROOT/source"
-REPO_URL="${PRIZY_REPO_URL:-https://github.com/giacomomasseron/prizy.git}"
+REPO_URL="${PRIZY_REPO_URL:-https://github.com/giacomomasseron/prizy-php.git}"
 
 OPT_DOMAIN=""; OPT_EMAIL=""; OPT_MAIL=""; OPT_REF=""; OPT_SOURCE_PATH=""
 OPT_DRY_RUN=0; OPT_WITH_REALTIME=0; OPT_REQUIRE_DNS=0; OPT_YES=0

@@ -7,10 +7,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/giacomomasseron/prizy/releases"><img src="https://img.shields.io/github/v/release/giacomomasseron/prizy?style=flat-square" alt="Latest release"></a>
-  <a href="https://github.com/giacomomasseron/prizy/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/giacomomasseron/prizy/ci.yml?branch=main&amp;label=CI&amp;style=flat-square" alt="CI status"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/giacomomasseron/prizy?style=flat-square" alt="License: MIT"></a>
-  <a href="https://github.com/giacomomasseron/prizy/stargazers"><img src="https://img.shields.io/github/stars/giacomomasseron/prizy?style=flat-square" alt="GitHub stars"></a>
+  <a href="https://github.com/giacomomasseron/prizy-php/releases"><img src="https://img.shields.io/github/v/release/giacomomasseron/prizy-php?style=flat-square" alt="Latest release"></a>
+  <a href="https://github.com/giacomomasseron/prizy-php/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/giacomomasseron/prizy-php/ci.yml?branch=main&amp;label=CI&amp;style=flat-square" alt="CI status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/giacomomasseron/prizy-php?style=flat-square" alt="License: MIT"></a>
+  <a href="https://github.com/giacomomasseron/prizy-php/stargazers"><img src="https://img.shields.io/github/stars/giacomomasseron/prizy-php?style=flat-square" alt="GitHub stars"></a>
 </p>
 
 <p align="center">
@@ -92,7 +92,7 @@ the host works; the app itself runs on PHP 8.5 inside the container.
 Nothing else. A fresh clone starts with the same command:
 
 ```bash
-git clone https://github.com/giacomomasseron/prizy.git && cd prizy
+git clone https://github.com/giacomomasseron/prizy-php.git && cd prizy-php
 composer dev
 ```
 
@@ -194,7 +194,7 @@ Then, **on the server as root**, run:
 curl -fsSL https://prizy.dev/install.sh | bash
 ```
 
-It installs the [latest release](https://github.com/giacomomasseron/prizy/releases/latest).
+It installs the [latest release](https://github.com/giacomomasseron/prizy-php/releases/latest).
 First it asks for your domain, the email address Let's Encrypt should use, and
 whether to send email over SMTP or not at all. Then it clones that release into
 `/data/prizy/source`. If you're not root, pipe it to `sudo bash` instead. To skip
