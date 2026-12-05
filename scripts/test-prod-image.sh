@@ -233,7 +233,7 @@ if [ -n "$empty_storage" ]; then
 fi
 
 log "The image declares a working healthcheck"
-if docker image inspect --format '{{.Config.Healthcheck.Test}}' "$IMAGE" | grep -q cgi-fcgi; then
+if grep -q cgi-fcgi < <(docker image inspect --format '{{.Config.Healthcheck.Test}}' "$IMAGE"); then
     pass "HEALTHCHECK is declared"
 else
     fail "HEALTHCHECK is declared"
@@ -248,9 +248,9 @@ fi
 cid=$(docker run -d -e APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= "$IMAGE")
 ping_ok=0
 for _ in $(seq 1 30); do
-    if docker exec "$cid" sh -c \
+    if grep -q pong < <(docker exec "$cid" sh -c \
         'SCRIPT_NAME=/ping SCRIPT_FILENAME=/ping REQUEST_METHOD=GET \
-         cgi-fcgi -bind -connect 127.0.0.1:9000' 2>/dev/null | grep -q pong; then
+         cgi-fcgi -bind -connect 127.0.0.1:9000' 2>/dev/null); then
         ping_ok=1
         break
     fi
